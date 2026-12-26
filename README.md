@@ -61,7 +61,7 @@ declarations ──────┼──────────→  entities (U
 
 ## The compiler
 
-Translates umwelt CSS selectors to SQL by walking the AST. No regex.
+The library compiler (`src/ducklog/compiler.py`) translates umwelt CSS selectors to SQL by walking the AST. The example build script `examples/compile/compile_world.py` uses regex instead.
 
 | CSS | SQL |
 |---|---|

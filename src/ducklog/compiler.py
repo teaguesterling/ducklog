@@ -278,20 +278,24 @@ def _create_resolution_views(con: duckdb.DuckDBPyConnection) -> None:
             WITH agg AS (
                 SELECT entity_id, property_name,
                     STRING_AGG(DISTINCT property_value, ', ' ORDER BY property_value) AS property_value,
-                    'pattern-in' AS comparison,
-                    MAX(specificity) AS specificity,
-                    MAX(rule_index) AS rule_index
+                    -- one winning row per key: specificity, then rule_index
+                    ARG_MAX(
+                        {'specificity': specificity, 'rule_index': rule_index,
+                         'selector_text': selector_text,
+                         'source_file': source_file, 'source_line': source_line},
+                        {'s': specificity, 'r': rule_index}
+                    ) AS win
                 FROM cascade_candidates WHERE comparison = 'pattern-in'
                 GROUP BY entity_id, property_name
             )
-            SELECT a.entity_id, a.property_name, a.property_value, a.comparison,
-                   a.specificity, a.rule_index,
-                   c.selector_text, c.source_file, c.source_line
-            FROM agg a
-            LEFT JOIN cascade_candidates c
-                ON a.entity_id = c.entity_id AND a.property_name = c.property_name
-                AND a.specificity = c.specificity AND a.rule_index = c.rule_index
-                AND c.comparison = 'pattern-in';
+            SELECT entity_id, property_name, property_value,
+                   'pattern-in' AS comparison,
+                   win.specificity AS specificity,
+                   win.rule_index AS rule_index,
+                   win.selector_text AS selector_text,
+                   win.source_file AS source_file,
+                   win.source_line AS source_line
+            FROM agg;
 
         CREATE OR REPLACE VIEW resolved_properties AS
             SELECT * FROM _resolved_exact

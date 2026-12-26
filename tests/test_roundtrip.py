@@ -322,3 +322,33 @@ class TestRoundtripFullPolicy:
         rv.assert_a1()
         assert rv.candidate_count() > 0
         assert rv.resolved_count() > 0
+
+
+# ============================================================================
+# Provenance: pattern-in rows must carry the winning rule's source
+# ============================================================================
+
+class TestPatternProvenance:
+    def test_pattern_in_provenance_from_winning_row(self, world):
+        """Max specificity and max rule_index come from different rules.
+
+        The specific rule is first (rule_index 0); the bare rule is last
+        (rule_index 1). Provenance must come from the one winning row
+        (the more specific rule), never NULL.
+        """
+        _resolve(world, '''
+            tool[name="Bash"] { allow-pattern: "git *"; }
+            tool { allow-pattern: "pytest *"; }
+        ''')
+        row = world.execute("""
+            SELECT rp.selector_text, rp.source_file, rp.source_line, rp.rule_index
+            FROM resolved_properties rp
+            JOIN entities e ON rp.entity_id = e.id
+            WHERE e.entity_id = 'Bash' AND rp.property_name = 'allow-pattern'
+        """).fetchall()
+        assert len(row) == 1
+        selector_text, source_file, source_line, rule_index = row[0]
+        assert source_file == "test.umw"
+        assert source_line is not None
+        assert 'name' in selector_text
+        assert rule_index == 0
